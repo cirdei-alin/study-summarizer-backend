@@ -78,7 +78,10 @@ app/
 tests/
   conftest.py          # test fixture: separate test database with sample data
   test_main.py         # API tests
-create_tables.py       # creates the database tables
+migrations/
+  env.py               # connects Alembic to the models and the database
+  versions/            # one file for each change to the database structure
+alembic.ini            # Alembic settings
 ```
 
 `models.py` and `schemas.py` will be split into folders when more
@@ -117,10 +120,10 @@ python -m pip install -r requirements-dev.txt
    - `study_summarizer_test` — used only by the automated tests
 3. Copy `.env.example` to `.env` and replace `YOUR_PASSWORD` with your
    PostgreSQL password. The `.env` file is ignored by Git.
-4. Create the tables:
+4. Create the tables by running the database migrations:
 
 ```bash
-python create_tables.py
+python -m alembic upgrade head
 ```
 
 ## Run the application
@@ -150,6 +153,18 @@ With the server running, test the following requests using `/docs`:
 | `PATCH /api/documents/{id}` with `{"title": "New title"}` | HTTP 200 and the updated document |
 | `DELETE /api/documents/{id}` | HTTP 200 and a confirmation message |
 | `GET /api/documents/999` | HTTP 404 and `{"detail":"Document not found"}` |
+
+## Database migrations
+
+The database structure is managed with Alembic. After changing
+`app/models.py`, create and apply a migration:
+
+```bash
+python -m alembic revision --autogenerate -m "Describe the change"
+python -m alembic upgrade head
+```
+
+Always read the generated file in `migrations/versions/` before applying it.
 
 ## Automated tests
 
