@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,7 @@ from app.schemas import (
     DocumentListItem,
     DocumentUpdate,
 )
+from app.services import storage
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -60,4 +61,25 @@ def update_document(
     db.commit()
     db.refresh(document)
     return document
+
+@router.post("/upload", status_code=201)
+def upload_document(
+    title: str = Form(min_length=1, max_length=255),
+    file: UploadFile = File(),
+    db: Session = Depends(get_db),
+):
+    file_type = storage.get_file_type(file.filename)
+    stored_name, size_bytes = storage.save_file(file, file_type)
+
+    document = Document(
+        title=title,
+        file_type=file_type,
+        original_filename=file.filename,
+        stored_name=stored_name,
+        size_bytes=size_bytes,
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+    return {"message": "Document uploaded successfully", "id": document.id}
 

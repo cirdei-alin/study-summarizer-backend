@@ -8,13 +8,15 @@ from sqlalchemy.orm import sessionmaker
 from app.database import Base, get_db
 from app.main import app
 from app.models import Document
+from app.services import storage
 
 test_engine = create_engine(os.getenv("TEST_DATABASE_URL"))
 TestSessionLocal = sessionmaker(bind=test_engine)
 
 
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "UPLOAD_DIR", tmp_path)
     Base.metadata.create_all(bind=test_engine)
 
     db = TestSessionLocal()

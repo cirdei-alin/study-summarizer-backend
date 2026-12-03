@@ -1,3 +1,5 @@
+from app.services import storage
+
 def test_health(client):
     response = client.get("/health")
     assert response.status_code == 200
@@ -110,3 +112,59 @@ def test_cors_allows_frontend(client):
 def test_cors_blocks_unknown_site(client):
     response = client.get("/health", headers={"Origin": "http://site-necunoscut.com"})
     assert "access-control-allow-origin" not in response.headers
+
+def test_upload_document(client, tmp_path):
+    response = client.post(
+        "/api/documents/upload",
+        data={"title": "Curs de test"},
+        files={"file": ("curs.txt", b"Continutul cursului", "text/plain")},
+    )
+    assert response.status_code == 201
+    assert response.json() == {"message": "Document uploaded successfully", "id": 3}
+
+    document = client.get("/api/documents/3").json()
+    assert document["title"] == "Curs de test"
+    assert document["fileType"] == "txt"
+    assert document["originalFilename"] == "curs.txt"
+    assert document["sizeBytes"] == len(b"Continutul cursului")
+
+    saved_files = list(tmp_path.iterdir())
+    assert len(saved_files) == 1
+    assert saved_files[0].read_bytes() == b"Continutul cursului"
+
+
+def test_upload_rejects_unknown_file_type(client):
+    response = client.post(
+        "/api/documents/upload",
+        data={"title": "Poza"},
+        files={"file": ("poza.jpg", b"nu e un curs", "image/jpeg")},
+    )
+    assert response.status_code == 422
+
+
+def test_upload_rejects_empty_file(client):
+    response = client.post(
+        "/api/documents/upload",
+        data={"title": "Gol"},
+        files={"file": ("gol.txt", b"", "text/plain")},
+    )
+    assert response.status_code == 422
+
+
+def test_upload_rejects_too_large_file(client, monkeypatch):
+    monkeypatch.setattr(storage, "MAX_FILE_SIZE", 10)
+    response = client.post(
+        "/api/documents/upload",
+        data={"title": "Prea mare"},
+        files={"file": ("mare.txt", b"mai mult de zece bytes", "text/plain")},
+    )
+    assert response.status_code == 413
+
+
+def test_upload_requires_title(client):
+    response = client.post(
+        "/api/documents/upload",
+        data={"title": ""},
+        files={"file": ("curs.txt", b"Continut", "text/plain")},
+    )
+    assert response.status_code == 422

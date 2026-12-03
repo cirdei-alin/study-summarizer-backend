@@ -15,7 +15,7 @@ class Document(Base):
     upload_date: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
-        )
+    )
     original_filename: Mapped[str | None] = mapped_column(String(255))
     stored_name: Mapped[str | None] = mapped_column(
         String(64), unique=True, index=True
