@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -41,8 +42,14 @@ def delete_document(document_id: int, db: Session = Depends(get_db)):
     document = db.get(Document, document_id)
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found")
+
+    stored_name = document.stored_name
     db.delete(document)
     db.commit()
+
+    if stored_name is not None:
+        storage.delete_file(stored_name)
+
     return {"message": "Document deleted successfully"}
 
 @router.patch("/{document_id}", response_model=DocumentDetail)
@@ -83,3 +90,16 @@ def upload_document(
     db.refresh(document)
     return {"message": "Document uploaded successfully", "id": document.id}
 
+@router.get("/{document_id}/file")
+def download_document_file(document_id: int, db: Session = Depends(get_db)):
+    document = db.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    if document.stored_name is None:
+        raise HTTPException(status_code=404, detail="This document has no file")
+
+    file_path = storage.get_file_path(document.stored_name)
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="File not found on the server")
+
+    return FileResponse(file_path, filename=document.original_filename)

@@ -168,3 +168,39 @@ def test_upload_requires_title(client):
         files={"file": ("curs.txt", b"Continut", "text/plain")},
     )
     assert response.status_code == 422
+
+def upload_test_file(client, filename="curs.txt", content=b"Continutul cursului"):
+    response = client.post(
+        "/api/documents/upload",
+        data={"title": "Curs de test"},
+        files={"file": (filename, content, "text/plain")},
+    )
+    return response.json()["id"]
+
+
+def test_download_document_file(client):
+    document_id = upload_test_file(client)
+
+    response = client.get(f"/api/documents/{document_id}/file")
+    assert response.status_code == 200
+    assert response.content == b"Continutul cursului"
+    assert 'filename="curs.txt"' in response.headers["content-disposition"]
+
+
+def test_download_document_without_file(client):
+    response = client.get("/api/documents/1/file")
+    assert response.status_code == 404
+
+
+def test_download_missing_document(client):
+    response = client.get("/api/documents/99/file")
+    assert response.status_code == 404
+
+
+def test_delete_document_removes_file(client, tmp_path):
+    document_id = upload_test_file(client)
+    assert len(list(tmp_path.iterdir())) == 1
+
+    response = client.delete(f"/api/documents/{document_id}")
+    assert response.status_code == 200
+    assert list(tmp_path.iterdir()) == []

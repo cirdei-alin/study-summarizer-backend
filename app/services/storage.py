@@ -31,3 +31,10 @@ def save_file(file: UploadFile, file_type: str) -> tuple[str, int]:
     (UPLOAD_DIR / stored_name).write_bytes(content)
 
     return stored_name, len(content)
+
+def get_file_path(stored_name: str) -> Path:
+    return UPLOAD_DIR / stored_name
+
+
+def delete_file(stored_name: str) -> None:
+    get_file_path(stored_name).unlink(missing_ok=True)
