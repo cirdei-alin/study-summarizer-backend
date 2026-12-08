@@ -16,6 +16,8 @@ def test_list_documents(client):
         "title": "Introducere in inteligenta artificiala",
         "fileType": "pdf",
         "status": "pending",
+        "originalFilename": None,
+        "sizeBytes": None,
     }
 
 

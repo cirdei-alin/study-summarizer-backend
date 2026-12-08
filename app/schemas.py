@@ -12,12 +12,12 @@ class DocumentListItem(BaseModel):
     title: str
     file_type: str = Field(serialization_alias="fileType")
     status: str
+    original_filename: str | None = Field(serialization_alias="originalFilename")
+    size_bytes: int | None = Field(serialization_alias="sizeBytes")
 
 
 class DocumentDetail(DocumentListItem):
     upload_date: datetime = Field(serialization_alias="uploadDate")
-    original_filename: str | None = Field(serialization_alias="originalFilename")
-    size_bytes: int | None = Field(serialization_alias="sizeBytes")    
 
 class DocumentCreate(BaseModel):
     title: str = Field(min_length=1, max_length=255)
