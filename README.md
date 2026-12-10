@@ -7,26 +7,30 @@ Built with Python, FastAPI and PostgreSQL.
 
 ## Current functionality
 
-The API provides full CRUD for documents:
+The API manages documents and their files:
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | `GET` | `/health` | Checks that the API responds |
 | `GET` | `/api/documents` | Lists all documents |
 | `GET` | `/api/documents/{id}` | Returns one document, including its upload date |
-| `POST` | `/api/documents` | Creates a document (`title`, `fileType`: pdf, docx or txt) |
+| `POST` | `/api/documents/upload` | Uploads a PDF, DOCX or TXT file (max 10 MB) with a title |
+| `GET` | `/api/documents/{id}/file` | Downloads the original file |
 | `PATCH` | `/api/documents/{id}` | Updates the title and/or file type |
-| `DELETE` | `/api/documents/{id}` | Deletes a document |
+| `DELETE` | `/api/documents/{id}` | Deletes a document and its file |
+| `POST` | `/api/documents` | Creates a document without a file (older endpoint, to be removed) |
 
 Missing documents return HTTP 404. Invalid input (empty title,
 unsupported file type, non-numeric ID) returns HTTP 422.
 
 ## Development status
 
-Documents are stored in PostgreSQL through SQLAlchemy.
-The React frontend lists, creates, edits and deletes documents.
+Documents are stored in PostgreSQL through SQLAlchemy, and the database
+structure is managed with Alembic migrations. Uploaded files are saved
+on disk under unique names; deleting a document also deletes its file.
+The React frontend uploads, lists, downloads, edits and deletes documents.
 
-Next stages: uploading real files (M2) and AI summaries (M3).
+Next stage: AI summaries (M3).
 
 ## Architecture
 
@@ -50,11 +54,11 @@ flowchart LR
 
 | Component | Role | Status |
 | --- | --- | --- |
-| FastAPI backend | Exposes the REST API | Done: documents CRUD |
+| FastAPI backend | Exposes the REST API | Done: documents and files |
 | PostgreSQL + SQLAlchemy | Stores document details and summaries | Done (M1) |
-| File storage | Stores uploaded files on disk; Azure Blob Storage after deployment | Planned (M2) |
-| AI provider | Generates summaries; kept behind one service so the provider can be changed | Planned (M3) |
-| React frontend | User interface | In progress (M4) |
+| File storage | Stores uploaded files on disk; Azure Blob Storage after deployment | Done (M2) |
+| AI provider | Generates summaries; kept behind one service so the provider can be changed | Planned(M3) |
+| React frontend | User interface | Done (M4) |
 
 ### Main flow: from upload to summary
 
@@ -75,6 +79,8 @@ app/
   schemas.py           # request and response formats (Pydantic)
   routers/
     documents.py       # /api/documents endpoints
+  services/
+    storage.py         # saving, finding and deleting uploaded files
 tests/
   conftest.py          # test fixture: separate test database with sample data
   test_main.py         # API tests
@@ -82,6 +88,7 @@ migrations/
   env.py               # connects Alembic to the models and the database
   versions/            # one file for each change to the database structure
 alembic.ini            # Alembic settings
+uploads/               # uploaded files (ignored by Git)
 ```
 
 `models.py` and `schemas.py` will be split into folders when more
@@ -178,7 +185,8 @@ documents; after the test, the tables are dropped, so every test starts
 from the same state.
 
 They cover listing, reading, creating, updating and deleting documents,
-validation errors (HTTP 422), missing documents (HTTP 404) and CORS.
+uploading and downloading files, validation errors (HTTP 422), files
+that are too large (HTTP 413), missing documents (HTTP 404) and CORS.
 
 ## Continuous integration
 
