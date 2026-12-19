@@ -19,10 +19,6 @@ class DocumentListItem(BaseModel):
 class DocumentDetail(DocumentListItem):
     upload_date: datetime = Field(serialization_alias="uploadDate")
 
-class DocumentCreate(BaseModel):
-    title: str = Field(min_length=1, max_length=255)
-    file_type: Literal["pdf", "docx", "txt"] = Field(validation_alias="fileType")
-
 class DocumentUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
     file_type: Literal["pdf", "docx", "txt"] | None = Field(

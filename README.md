@@ -18,7 +18,6 @@ The API manages documents and their files:
 | `GET` | `/api/documents/{id}/file` | Downloads the original file |
 | `PATCH` | `/api/documents/{id}` | Updates the title and/or file type |
 | `DELETE` | `/api/documents/{id}` | Deletes a document and its file |
-| `POST` | `/api/documents` | Creates a document without a file (older endpoint, to be removed) |
 
 Missing documents return HTTP 404. Invalid input (empty title,
 unsupported file type, non-numeric ID) returns HTTP 422.
