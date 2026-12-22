@@ -14,13 +14,13 @@ class DocumentListItem(BaseModel):
     status: str
     original_filename: str | None = Field(serialization_alias="originalFilename")
     size_bytes: int | None = Field(serialization_alias="sizeBytes")
+    summary: str | None
+    summary_type: str | None = Field(serialization_alias="summaryType")
+    summarized_at: datetime | None = Field(serialization_alias="summarizedAt")
 
 
 class DocumentDetail(DocumentListItem):
     upload_date: datetime = Field(serialization_alias="uploadDate")
-    summary: str | None
-    summary_type: str | None = Field(serialization_alias="summaryType")
-    summarized_at: datetime | None = Field(serialization_alias="summarizedAt")
 
 class DocumentUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
