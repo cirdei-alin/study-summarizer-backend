@@ -11,16 +11,34 @@ MAX_SUMMARY_TOKENS = 2000
 
 PROMPTS = {
     "concise": (
-        "Ești un asistent care ajută studenții să învețe. "
-        "Fă un rezumat concis al cursului de mai jos, în limba română, "
+        "Fă un rezumat concis al cursului de mai jos, "
         "în 5-8 puncte scurte, cu ideile cele mai importante."
     ),
     "detailed": (
-        "Ești un asistent care ajută studenții să învețe. "
-        "Fă un rezumat detaliat al cursului de mai jos, în limba română, "
+        "Fă un rezumat detaliat al cursului de mai jos, "
         "organizat pe secțiuni cu titluri, cu definițiile și exemplele importante."
     ),
+    "exam_questions": (
+        "Scrie 5-10 întrebări care ar putea apărea la examen din cursul de mai jos. "
+        "Sub fiecare întrebare scrie un răspuns scurt și corect."
+    ),
+    "flashcards": (
+        "Fă 10-15 flashcards din cursul de mai jos, pentru învățat. "
+        "Fiecare flashcard are forma: **Întrebare:** ... apoi pe rândul următor "
+        "**Răspuns:** ... (răspunsul să fie scurt)."
+    ),
+    "simple": (
+        "Explică pe înțelesul oricui ideile principale din cursul de mai jos, "
+        "ca pentru cineva care nu a mai auzit de subiect. "
+        "Folosește cuvinte simple și exemple din viața de zi cu zi."
+    ),
+    "glossary": (
+        "Fă un glosar cu termenii importanți din cursul de mai jos, "
+        "în ordine alfabetică. Pentru fiecare termen scrie o definiție scurtă și clară."
+    ),
 }
+
+INTRO = "Ești un asistent care ajută studenții să învețe. Răspunde în limba română. "
 
 
 class SummaryError(Exception):
@@ -50,7 +68,7 @@ def summarize_with_claude(text: str, summary_type: str) -> str:
     if not api_key:
         raise SummaryError("ANTHROPIC_API_KEY is not set")
 
-    prompt = f"{PROMPTS[summary_type]}\n\nCursul:\n{text[:MAX_TEXT_LENGTH]}"
+    prompt = f"{INTRO}{PROMPTS[summary_type]}\n\nCursul:\n{text[:MAX_TEXT_LENGTH]}"
 
     try:
         client = anthropic.Anthropic(api_key=api_key)

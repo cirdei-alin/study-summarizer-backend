@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, String
+from sqlalchemy import DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -21,3 +21,7 @@ class Document(Base):
         String(64), unique=True, index=True
     )
     size_bytes: Mapped[int | None]
+    extracted_text: Mapped[str | None] = mapped_column(Text)
+    summary: Mapped[str | None] = mapped_column(Text)
+    summary_type: Mapped[str | None] = mapped_column(String(20))
+    summarized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

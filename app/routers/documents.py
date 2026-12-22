@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
@@ -9,8 +10,9 @@ from app.schemas import (
     DocumentDetail,
     DocumentListItem,
     DocumentUpdate,
+    SummaryRequest,
 )
-from app.services import storage
+from app.services import ai, storage, text_extraction
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -93,3 +95,42 @@ def download_document_file(document_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="File not found on the server")
 
     return FileResponse(file_path, filename=document.original_filename)
+
+@router.post("/{document_id}/summarize", response_model=DocumentDetail)
+def summarize_document(
+    document_id: int, request: SummaryRequest, db: Session = Depends(get_db)
+):
+    document = db.get(Document, document_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    if document.stored_name is None:
+        raise HTTPException(status_code=400, detail="This document has no file")
+    if request.summary_type not in ai.PROMPTS:
+        raise HTTPException(status_code=422, detail="Unknown summary type")
+    
+    if document.extracted_text is None:
+        file_path = storage.get_file_path(document.stored_name)
+        if not file_path.exists():
+            raise HTTPException(status_code=404, detail="File not found on the server")
+        document.extracted_text = text_extraction.extract_text(
+            file_path, document.file_type
+        )
+
+    if not document.extracted_text:
+        raise HTTPException(
+            status_code=422, detail="No text could be extracted from this document"
+        )
+
+    try:
+        document.summary = ai.summarize(document.extracted_text, request.summary_type)
+    except ai.SummaryError:
+        raise HTTPException(
+            status_code=503, detail="The AI service is not available right now"
+        )
+
+    document.summary_type = request.summary_type
+    document.summarized_at = datetime.now(timezone.utc)
+    document.status = "summarized"
+    db.commit()
+    db.refresh(document)
+    return document

@@ -17,6 +17,7 @@ TestSessionLocal = sessionmaker(bind=test_engine)
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "UPLOAD_DIR", tmp_path)
+    monkeypatch.setenv("AI_PROVIDER", "fake")
     Base.metadata.create_all(bind=test_engine)
 
     db = TestSessionLocal()
