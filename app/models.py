@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
@@ -21,7 +21,26 @@ class Document(Base):
         String(64), unique=True, index=True
     )
     size_bytes: Mapped[int | None]
-    extracted_text: Mapped[str | None] = mapped_column(Text)
-    summary: Mapped[str | None] = mapped_column(Text)
-    summary_type: Mapped[str | None] = mapped_column(String(20))
-    summarized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    extracted_text: Mapped[str | None] = mapped_column(Text) 
+    summaries: Mapped[list["Summary"]] = relationship(
+        back_populates="document",
+        cascade="all, delete-orphan",
+        order_by="Summary.id",
+    )
+
+class Summary(Base):
+    __tablename__ = "summaries"
+    __table_args__ = (UniqueConstraint("document_id", "summary_type"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    summary_type: Mapped[str] = mapped_column(String(20))
+    content: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+    document: Mapped["Document"] = relationship(back_populates="summaries")

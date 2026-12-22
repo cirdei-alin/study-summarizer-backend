@@ -7,7 +7,7 @@ load_dotenv()
 
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-haiku-5-5")
 MAX_TEXT_LENGTH = 200_000  # caractere, cam 50.000 de tokeni
-MAX_SUMMARY_TOKENS = 2000
+MAX_SUMMARY_TOKENS = 8000
 
 PROMPTS = {
     "concise": (
@@ -24,8 +24,9 @@ PROMPTS = {
     ),
     "flashcards": (
         "Fă 10-15 flashcards din cursul de mai jos, pentru învățat. "
-        "Fiecare flashcard are forma: **Întrebare:** ... apoi pe rândul următor "
-        "**Răspuns:** ... (răspunsul să fie scurt)."
+        "Fiecare flashcard are forma: **Întrebare:** ... apoi **Răspuns:** ... "
+        "(răspunsul să fie scurt). Lasă un rând gol după fiecare întrebare "
+        "și după fiecare răspuns."
     ),
     "simple": (
         "Explică pe înțelesul oricui ideile principale din cursul de mai jos, "

@@ -18,9 +18,6 @@ def test_list_documents(client):
         "status": "pending",
         "originalFilename": None,
         "sizeBytes": None,
-        "summary": None,
-        "summaryType": None,
-        "summarizedAt": None,
     }
 
 
