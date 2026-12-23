@@ -1,3 +1,5 @@
+import pytest
+
 from app.services import storage
 
 def test_health(client):
@@ -64,14 +66,6 @@ def test_update_document_title(client):
     assert document["fileType"] == "pdf"
 
     assert client.get("/api/documents/1").json()["title"] == "Inteligenta artificiala - curs 1"
-
-
-def test_update_document_file_type(client):
-    response = client.patch("/api/documents/2", json={"fileType": "docx"})
-    assert response.status_code == 200
-    document = response.json()
-    assert document["fileType"] == "docx"
-    assert document["title"] == "Notiuni de biologie"
 
 
 def test_update_document_rejects_empty_title(client):
@@ -183,3 +177,39 @@ def test_delete_document_removes_file(client, tmp_path):
     response = client.delete(f"/api/documents/{document_id}")
     assert response.status_code == 200
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "filename, content",
+    [("stricat.pdf", b"nu e pdf"), ("stricat.docx", b"nu e docx"), ("gol.txt", b"   ")],
+)
+def test_upload_rejects_files_without_readable_text(client, tmp_path, filename, content):
+    response = client.post(
+        "/api/documents/upload",
+        data={"title": "Curs"},
+        files={"file": (filename, content)},
+    )
+
+    assert response.status_code == 422
+    assert list(tmp_path.iterdir()) == []
+    assert len(client.get("/api/documents").json()) == 2
+
+
+def test_upload_shortens_very_long_filename(client):
+    document_id = upload_test_file(client, filename="a" * 300 + ".txt")
+
+    document = client.get(f"/api/documents/{document_id}").json()
+    assert len(document["originalFilename"]) == 255
+    assert document["originalFilename"].endswith(".txt")
+
+
+def test_title_with_only_spaces_is_rejected(client):
+    upload = client.post(
+        "/api/documents/upload",
+        data={"title": "   "},
+        files={"file": ("curs.txt", b"Continut")},
+    )
+    update = client.patch("/api/documents/1", json={"title": "   "})
+
+    assert upload.status_code == 422
+    assert update.status_code == 422

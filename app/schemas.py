@@ -1,8 +1,12 @@
 from datetime import datetime
+from typing import Annotated
 
-from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from pydantic import BaseModel, ConfigDict, Field
+Title = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)
+]
+
 
 class SummaryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -27,10 +31,7 @@ class DocumentDetail(DocumentListItem):
     summaries: list[SummaryOut]
 
 class DocumentUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=1, max_length=255)
-    file_type: Literal["pdf", "docx", "txt"] | None = Field(
-        default=None, validation_alias="fileType"
-    )
+    title: Title | None = None
 
 class SummaryRequest(BaseModel):
     summary_type: str = Field(default="concise", validation_alias="summaryType")

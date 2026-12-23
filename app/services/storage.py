@@ -18,7 +18,7 @@ def get_file_type(filename: str) -> str:
     return file_type
 
 
-def save_file(file: UploadFile, file_type: str) -> tuple[str, int]:
+def read_file(file: UploadFile) -> bytes:
     content = file.file.read(MAX_FILE_SIZE + 1)
 
     if len(content) == 0:
@@ -26,11 +26,16 @@ def save_file(file: UploadFile, file_type: str) -> tuple[str, int]:
     if len(content) > MAX_FILE_SIZE:
         raise HTTPException(status_code=413, detail="The file is larger than 10 MB")
 
+    return content
+
+
+def save_file(content: bytes, file_type: str) -> str:
     stored_name = f"{uuid.uuid4().hex}.{file_type}"
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     (UPLOAD_DIR / stored_name).write_bytes(content)
 
-    return stored_name, len(content)
+    return stored_name
+
 
 def get_file_path(stored_name: str) -> Path:
     return UPLOAD_DIR / stored_name

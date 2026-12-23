@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -13,6 +14,7 @@ from app.schemas import (
     DocumentUpdate,
     SummaryOut,
     SummaryRequest,
+    Title,
 )
 from app.services import ai, storage, text_extraction
 
@@ -58,8 +60,6 @@ def update_document(
 
     if document_in.title is not None:
         document.title = document_in.title
-    if document_in.file_type is not None:
-        document.file_type = document_in.file_type
 
     db.commit()
     db.refresh(document)
@@ -68,19 +68,29 @@ def update_document(
 
 @router.post("/upload", status_code=201)
 def upload_document(
-    title: str = Form(min_length=1, max_length=255),
+    title: Annotated[Title, Form()],
     file: UploadFile = File(),
     db: Session = Depends(get_db),
 ):
     file_type = storage.get_file_type(file.filename)
-    stored_name, size_bytes = storage.save_file(file, file_type)
+    content = storage.read_file(file)
+
+    try:
+        text = text_extraction.extract_text(content, file_type)
+    except text_extraction.ExtractionError:
+        raise HTTPException(status_code=422, detail="The file could not be read")
+    if not text:
+        raise HTTPException(
+            status_code=422, detail="No text could be extracted from this document"
+        )
 
     document = Document(
         title=title,
         file_type=file_type,
-        original_filename=file.filename,
-        stored_name=stored_name,
-        size_bytes=size_bytes,
+        original_filename=file.filename[-255:],
+        stored_name=storage.save_file(content, file_type),
+        size_bytes=len(content),
+        extracted_text=text,
     )
     db.add(document)
     db.commit()
@@ -110,14 +120,6 @@ def summarize_document(
         raise HTTPException(status_code=400, detail="This document has no file")
     if request.summary_type not in ai.PROMPTS:
         raise HTTPException(status_code=422, detail="Unknown summary type")
-
-    if document.extracted_text is None:
-        file_path = storage.get_file_path(document.stored_name)
-        if not file_path.exists():
-            raise HTTPException(status_code=404, detail="File not found on the server")
-        document.extracted_text = text_extraction.extract_text(
-            file_path, document.file_type
-        )
 
     if not document.extracted_text:
         raise HTTPException(
