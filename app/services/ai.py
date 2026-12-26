@@ -8,6 +8,7 @@ load_dotenv()
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-haiku-5-5")
 MAX_TEXT_LENGTH = 200_000  # caractere, cam 50.000 de tokeni
 MAX_SUMMARY_TOKENS = 8000
+AI_TIMEOUT = 100  # secunde
 
 PROMPTS = {
     "concise": (
@@ -39,7 +40,10 @@ PROMPTS = {
     ),
 }
 
-INTRO = "Ești un asistent care ajută studenții să învețe. Răspunde în limba română. "
+INTRO = (
+    "Ești un asistent care ajută studenții să învețe. Răspunde în limba română. "
+    "Scrie formulele ca text simplu, fără LaTeX. "
+)
 
 
 class SummaryError(Exception):
@@ -72,7 +76,9 @@ def summarize_with_claude(text: str, summary_type: str) -> str:
     prompt = f"{INTRO}{PROMPTS[summary_type]}\n\nCursul:\n{text[:MAX_TEXT_LENGTH]}"
 
     try:
-        client = anthropic.Anthropic(api_key=api_key)
+        client = anthropic.Anthropic(
+            api_key=api_key, timeout=AI_TIMEOUT, max_retries=1
+        )
         response = client.messages.create(
             model=CLAUDE_MODEL,
             max_tokens=MAX_SUMMARY_TOKENS,
@@ -85,4 +91,10 @@ def summarize_with_claude(text: str, summary_type: str) -> str:
     if not summary:
         raise SummaryError("The AI service returned an empty summary")
 
-    return summary.strip()
+    summary = summary.strip()
+    if len(text) > MAX_TEXT_LENGTH:
+        summary += "\n\n*Notă: documentul este foarte lung, am folosit doar prima parte.*"
+    if response.stop_reason == "max_tokens":
+        summary += "\n\n*Notă: rezumatul a ieșit prea lung și este incomplet.*"
+
+    return summary

@@ -126,13 +126,17 @@ def summarize_document(
             status_code=422, detail="No text could be extracted from this document"
         )
 
+    text = document.extracted_text
+    db.commit()  # eliberează conexiunea cât timp lucrează AI-ul
+
     try:
-        content = ai.summarize(document.extracted_text, request.summary_type)
+        content = ai.summarize(text, request.summary_type)
     except ai.SummaryError:
         raise HTTPException(
             status_code=503, detail="The AI service is not available right now"
         )
 
+    document = get_document_or_404(document_id, db)
     summary = next(
         (item for item in document.summaries if item.summary_type == request.summary_type),
         None,

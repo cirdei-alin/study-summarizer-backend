@@ -125,3 +125,17 @@ def test_delete_document_with_summaries(client):
 
     assert response.status_code == 200
     assert client.get(f"/api/documents/{document_id}").status_code == 404
+
+
+def test_document_deleted_while_it_is_summarized(client, monkeypatch):
+    document_id = upload_test_file(client)
+
+    def delete_then_summarize(text, summary_type):
+        client.delete(f"/api/documents/{document_id}")
+        return "Rezumat"
+
+    monkeypatch.setattr(ai, "summarize", delete_then_summarize)
+
+    response = summarize(client, document_id)
+
+    assert response.status_code == 404
