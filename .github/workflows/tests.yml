@@ -41,5 +41,11 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt        
 
+      - name: Apply the migrations
+        run: python -m alembic upgrade head
+
+      - name: Check that no migration is missing
+        run: python -m alembic check
+
       - name: Run tests
         run: python -m pytest

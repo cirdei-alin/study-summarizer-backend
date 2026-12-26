@@ -17,7 +17,7 @@ with Claude (Anthropic):
 | `GET` | `/api/documents/{id}` | Returns one document, with its upload date and all its summaries |
 | `POST` | `/api/documents/upload` | Uploads a PDF, DOCX or TXT file (max 10 MB) with a title |
 | `GET` | `/api/documents/{id}/file` | Downloads the original file |
-| `PATCH` | `/api/documents/{id}` | Updates the title and/or file type |
+| `PATCH` | `/api/documents/{id}` | Updates the title |
 | `DELETE` | `/api/documents/{id}` | Deletes a document, its file and its summaries |
 | `POST` | `/api/documents/{id}/summarize` | Generates a summary of the chosen type; calling it again regenerates it |
 
@@ -35,21 +35,26 @@ Each document keeps one summary per type:
 
 Missing documents return HTTP 404. Invalid input (empty title,
 unsupported file type, unknown summary type, non-numeric ID) returns
-HTTP 422. Summarizing a document without a file returns HTTP 400, and
-a document with no extractable text returns HTTP 422. If the AI service
-fails (for example, the credit has run out), the API returns HTTP 503.
+HTTP 422. Files that are damaged, protected by a password or without any
+text (such as scanned PDFs) are rejected at upload with HTTP 422, and
+nothing is saved. Summarizing a document without a file returns HTTP 400.
+If the AI service fails (for example, the credit has run out), the API
+returns HTTP 503.
 
 ## Development status
 
 Documents are stored in PostgreSQL through SQLAlchemy, and the database
 structure is managed with Alembic migrations. Uploaded files are saved
 on disk under unique names; deleting a document also deletes its file.
-The text is extracted from PDF, DOCX and TXT files once and saved, then
-sent to Claude to generate summaries, which are saved in their own table.
+The text is extracted from PDF, DOCX and TXT files at upload and saved,
+then sent to Claude to generate summaries, which are saved in their own
+table. Tables and equations from Word files are kept; equations are
+converted to LaTeX. Equations in PDF files may be extracted incorrectly,
+and text inside images is not read yet.
 The React frontend uploads, lists, downloads, edits and deletes documents,
 and shows each document's summaries on its own page.
 
-Next stages: presentation 1 (M5), then user accounts (M6).
+Next stages: photos and scanned PDFs, presentation 1 (M5), then user accounts (M6).
 
 ## Architecture
 
@@ -82,14 +87,15 @@ flowchart LR
 ### Main flow: from upload to summary
 
 1. The user uploads a document from the frontend.
-2. The backend saves the file and creates a database record with status `pending`.
-3. On the document page, the user chooses a summary type and requests it.
-4. The first time, the backend extracts the text from the file and saves it,
-   so it is not extracted again for the next summaries.
-5. The text is sent to the AI provider with the prompt for that type.
+2. The backend extracts the text. If the file cannot be read, it is rejected.
+3. The backend saves the file and creates a database record with the text
+   and the status `pending`.
+4. On the document page, the user chooses a summary type and requests it.
+5. The text is sent to the AI provider with the prompt for that type. The
+   database connection is released while the AI works.
 6. The summary is saved in the `summaries` table (one per type; requesting
    the same type again replaces it) and the status becomes `summarized`.
-7. The frontend shows the summary, formatted from Markdown.
+7. The frontend shows the summary, with formatted text, tables and formulas.
 
 ### Database
 
@@ -130,6 +136,7 @@ app/
   services/
     storage.py         # saving, finding and deleting uploaded files
     text_extraction.py # extracting text from PDF, DOCX and TXT files
+    word_formulas.py   # converting Word equations to LaTeX
     ai.py              # summary prompts and AI providers (fake, Claude)
 tests/
   conftest.py          # test fixture: separate test database with sample data
@@ -137,6 +144,7 @@ tests/
   test_summaries.py    # summary API tests
   test_ai.py           # AI service tests
   test_text_extraction.py  # text extraction tests
+  test_word_formulas.py    # Word equation tests
 migrations/
   env.py               # connects Alembic to the models and the database
   versions/            # one file for each change to the database structure
@@ -252,8 +260,8 @@ documents; after the test, the tables are dropped, so every test starts
 from the same state.
 
 They cover listing, reading, updating and deleting documents, uploading
-and downloading files, text extraction, summaries (every type, one per
-type, regeneration, AI failures), validation errors (HTTP 422), files
+and downloading files, text extraction, Word equations, summaries (every
+type, one per type, regeneration, AI failures), validation errors (HTTP 422), files
 that are too large (HTTP 413), missing documents (HTTP 404) and CORS.
 
 The tests never call the real AI: the fixture sets `AI_PROVIDER=fake`,
@@ -261,5 +269,10 @@ so running them costs no credit.
 
 ## Continuous integration
 
-GitHub Actions runs the tests on every push and pull request to `main`,
-using its own PostgreSQL service container.
+On every push and pull request to `main`, GitHub Actions uses its own
+PostgreSQL service container to:
+
+1. apply all the migrations to an empty database;
+2. check that the migrations match `app/models.py`, so a forgotten
+   migration is found immediately;
+3. run the tests.
