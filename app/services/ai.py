@@ -43,6 +43,8 @@ PROMPTS = {
 INTRO = (
     "Ești un asistent care ajută studenții să învețe. Răspunde în limba română. "
     "Scrie formulele ca text simplu, fără LaTeX. "
+    "Dacă o formulă lipsește din textul cursului, spune că lipsește "
+    "și nu o completa din cunoștințele tale. "
 )
 
 

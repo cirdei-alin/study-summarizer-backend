@@ -4,6 +4,8 @@ from docx import Document as DocxDocument
 from docx.table import Table
 from pypdf import PdfReader
 
+from app.services.word_formulas import replace_formulas_with_text
+
 
 class ExtractionError(Exception):
     pass
@@ -36,8 +38,11 @@ def extract_pdf(content: bytes) -> str:
 
 
 def extract_docx(content: bytes) -> str:
+    document = DocxDocument(BytesIO(content))
+    replace_formulas_with_text(document)
+
     lines = []
-    for block in DocxDocument(BytesIO(content)).iter_inner_content():
+    for block in document.iter_inner_content():
         if isinstance(block, Table):
             for row in block.rows:
                 lines.append(" | ".join(cell.text for cell in dict.fromkeys(row.cells)))
