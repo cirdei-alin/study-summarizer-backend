@@ -131,7 +131,7 @@ def summarize_document(
 
     try:
         content = ai.summarize(text, request.summary_type)
-    except ai.SummaryError:
+    except ai.AIError:
         raise HTTPException(
             status_code=503, detail="The AI service is not available right now"
         )

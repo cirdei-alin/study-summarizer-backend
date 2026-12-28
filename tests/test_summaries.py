@@ -107,7 +107,7 @@ def test_summarize_missing_document(client):
 
 def test_summarize_when_ai_fails(client, monkeypatch):
     def broken_summarize(text, summary_type):
-        raise ai.SummaryError("AI is down")
+        raise ai.AIError("AI is down")
 
     monkeypatch.setattr(ai, "summarize", broken_summarize)
     document_id = upload_test_file(client)
