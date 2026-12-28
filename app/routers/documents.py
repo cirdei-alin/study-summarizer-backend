@@ -16,7 +16,7 @@ from app.schemas import (
     SummaryRequest,
     Title,
 )
-from app.services import ai, storage, text_extraction
+from app.services import ai, images, storage, text_extraction
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -76,9 +76,16 @@ def upload_document(
     content = storage.read_file(file)
 
     try:
-        text = text_extraction.extract_text(content, file_type)
+        if file_type in storage.IMAGE_TYPES:
+            text = ai.read_image(images.prepare_image(content))
+        else:
+            text = text_extraction.extract_text(content, file_type)
     except text_extraction.ExtractionError:
         raise HTTPException(status_code=422, detail="The file could not be read")
+    except ai.AIError:
+        raise HTTPException(
+            status_code=503, detail="The AI service is not available right now"
+        )
     if not text:
         raise HTTPException(
             status_code=422, detail="No text could be extracted from this document"

@@ -5,7 +5,8 @@ from pathlib import Path
 from fastapi import HTTPException, UploadFile
 
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "uploads"))
-ALLOWED_FILE_TYPES = {"pdf", "docx", "txt"}
+IMAGE_TYPES = {"jpg", "jpeg", "png", "webp", "heic", "heif"}
+ALLOWED_FILE_TYPES = {"pdf", "docx", "txt"} | IMAGE_TYPES
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
 
@@ -13,7 +14,7 @@ def get_file_type(filename: str) -> str:
     file_type = Path(filename).suffix.lower().lstrip(".")
     if file_type not in ALLOWED_FILE_TYPES:
         raise HTTPException(
-            status_code=422, detail="Only PDF, DOCX and TXT files are allowed"
+            status_code=422, detail="Only PDF, DOCX, TXT files and photos are allowed"
         )
     return file_type
 

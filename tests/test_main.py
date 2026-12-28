@@ -110,7 +110,7 @@ def test_upload_rejects_unknown_file_type(client):
     response = client.post(
         "/api/documents/upload",
         data={"title": "Poza"},
-        files={"file": ("poza.jpg", b"nu e un curs", "image/jpeg")},
+        files={"file": ("program.exe", b"nu e un curs", "application/octet-stream")},
     )
     assert response.status_code == 422
 
