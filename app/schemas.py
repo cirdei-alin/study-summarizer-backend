@@ -6,6 +6,15 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 Title = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)
 ]
+CourseText = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=1_000_000,
+        pattern=r"^[^\x00]*$",  # PostgreSQL nu acceptă caracterul NUL
+    ),
+]
 
 
 class SummaryOut(BaseModel):
@@ -14,6 +23,7 @@ class SummaryOut(BaseModel):
     summary_type: str = Field(serialization_alias="summaryType")
     content: str
     created_at: datetime = Field(serialization_alias="createdAt")
+    is_outdated: bool = Field(serialization_alias="isOutdated")
 
 class DocumentListItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -33,6 +43,9 @@ class DocumentDetail(DocumentListItem):
 
 class DocumentUpdate(BaseModel):
     title: Title | None = None
+    extracted_text: CourseText | None = Field(
+        default=None, validation_alias="extractedText"
+    )
 
 class SummaryRequest(BaseModel):
     summary_type: str = Field(default="concise", validation_alias="summaryType")

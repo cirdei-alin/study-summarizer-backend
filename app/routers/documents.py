@@ -61,6 +61,11 @@ def update_document(
     if document_in.title is not None:
         document.title = document_in.title
 
+    new_text = document_in.extracted_text
+    if new_text is not None and new_text != document.extracted_text:
+        document.extracted_text = new_text
+        document.text_updated_at = datetime.now(timezone.utc)
+
     db.commit()
     db.refresh(document)
     return document
@@ -134,6 +139,7 @@ def summarize_document(
         )
 
     text = document.extracted_text
+    started_at = datetime.now(timezone.utc)
     db.commit()  # eliberează conexiunea cât timp lucrează AI-ul
 
     try:
@@ -149,11 +155,13 @@ def summarize_document(
         None,
     )
     if summary is None:
-        summary = Summary(summary_type=request.summary_type, content=content)
+        summary = Summary(
+            summary_type=request.summary_type, content=content, created_at=started_at
+        )
         document.summaries.append(summary)
     else:
         summary.content = content
-        summary.created_at = datetime.now(timezone.utc)
+        summary.created_at = started_at
 
     document.status = "summarized"
     db.commit()
