@@ -14,10 +14,10 @@ with Claude (Anthropic):
 | --- | --- | --- |
 | `GET` | `/health` | Checks that the API responds |
 | `GET` | `/api/documents` | Lists all documents |
-| `GET` | `/api/documents/{id}` | Returns one document, with its upload date and all its summaries |
-| `POST` | `/api/documents/upload` | Uploads a PDF, DOCX or TXT file (max 10 MB) with a title |
+| `GET` | `/api/documents/{id}` | Returns one document, with its upload date, its text and all its summaries |
+| `POST` | `/api/documents/upload` | Uploads a PDF, DOCX or TXT file or a photo (max 10 MB) with a title |
 | `GET` | `/api/documents/{id}/file` | Downloads the original file |
-| `PATCH` | `/api/documents/{id}` | Updates the title |
+| `PATCH` | `/api/documents/{id}` | Updates the title or corrects the extracted text |
 | `DELETE` | `/api/documents/{id}` | Deletes a document, its file and its summaries |
 | `POST` | `/api/documents/{id}/summarize` | Generates a summary of the chosen type; calling it again regenerates it |
 
@@ -28,33 +28,38 @@ Each document keeps one summary per type:
 | --- | --- |
 | `concise` | 5–8 short points with the main ideas |
 | `detailed` | A summary organized in sections, with definitions and examples |
-| `exam_questions` | 5–10 possible exam questions with short answers |
-| `flashcards` | 10–15 question–answer cards |
+| `exam_questions` | Up to 10 possible exam questions with short answers |
+| `flashcards` | Up to 15 question–answer cards |
 | `simple` | The main ideas explained in plain words, with everyday examples |
 | `glossary` | The important terms, in alphabetical order, with definitions |
 
-Missing documents return HTTP 404. Invalid input (empty title,
+Photos (JPG, PNG, WebP, HEIC) are read by Claude at upload. The AI can make
+mistakes, especially with handwriting, so the text can be corrected with
+`PATCH` and `{"extractedText": "..."}`. Older summaries are kept, but they
+are returned with `"isOutdated": true` until they are regenerated.
+
+Missing documents return HTTP 404. Invalid input (empty title or text,
 unsupported file type, unknown summary type, non-numeric ID) returns
 HTTP 422. Files that are damaged, protected by a password or without any
 text (such as scanned PDFs) are rejected at upload with HTTP 422, and
 nothing is saved. Summarizing a document without a file returns HTTP 400.
 If the AI service fails (for example, the credit has run out), the API
-returns HTTP 503.
+returns HTTP 503; a photo that could not be read is not saved.
 
 ## Development status
 
 Documents are stored in PostgreSQL through SQLAlchemy, and the database
 structure is managed with Alembic migrations. Uploaded files are saved
 on disk under unique names; deleting a document also deletes its file.
-The text is extracted from PDF, DOCX and TXT files at upload and saved,
-then sent to Claude to generate summaries, which are saved in their own
+The text is extracted from PDF, DOCX and TXT files at upload, or read
+from photos by Claude, and saved. The student can correct it. It is then sent to Claude to generate summaries, which are saved in their own
 table. Tables and equations from Word files are kept; equations are
 converted to LaTeX. Equations in PDF files may be extracted incorrectly,
-and text inside images is not read yet.
+and scanned PDFs or images inside PDF and Word files are not read yet.
 The React frontend uploads, lists, downloads, edits and deletes documents,
-and shows each document's summaries on its own page.
+and shows each document's text and summaries on its own page.
 
-Next stages: photos and scanned PDFs, presentation 1 (M5), then user accounts (M6).
+Next stages: a clearer design, presentation 1 (M5), then user accounts (M6).
 
 ## Architecture
 
@@ -72,7 +77,7 @@ flowchart LR
     User[User / browser] --> Frontend[Frontend<br/>React]
     Frontend -->|HTTP / JSON| Backend[Backend API<br/>FastAPI]
     Backend --> DB[(PostgreSQL<br/>documents, summaries)]
-    Backend --> Files[File storage<br/>PDF, DOCX, TXT]
+    Backend --> Files[File storage<br/>PDF, DOCX, TXT, photos]
     Backend --> AI[AI provider<br/>Claude]
 ```
 
@@ -81,16 +86,18 @@ flowchart LR
 | FastAPI backend | Exposes the REST API | Done: documents and files |
 | PostgreSQL + SQLAlchemy | Stores document details and summaries | Done (M1) |
 | File storage | Stores uploaded files on disk; Azure Blob Storage after deployment | Done (M2) |
-| AI provider | Generates summaries with Claude; kept behind one service so the provider can be changed | Done (M3) |
+| AI provider | Reads photos and generates summaries with Claude; kept behind one service so the provider can be changed | Done (M3) |
 | React frontend | User interface | Done (M4) |
 
 ### Main flow: from upload to summary
 
 1. The user uploads a document from the frontend.
-2. The backend extracts the text. If the file cannot be read, it is rejected.
+2. The backend extracts the text; photos are resized and sent to the AI
+   provider to be read. If the file cannot be read, it is rejected.
 3. The backend saves the file and creates a database record with the text
    and the status `pending`.
-4. On the document page, the user chooses a summary type and requests it.
+4. On the document page, the user can correct the text, then chooses a
+   summary type and requests it.
 5. The text is sent to the AI provider with the prompt for that type. The
    database connection is released while the AI works.
 6. The summary is saved in the `summaries` table (one per type; requesting
@@ -109,6 +116,7 @@ erDiagram
         string status
         string stored_name
         text extracted_text
+        datetime text_updated_at
     }
     summaries {
         int id PK
@@ -121,7 +129,8 @@ erDiagram
 
 A document has many summaries, at most one of each type (a unique
 constraint on `document_id` and `summary_type`). Deleting a document
-also deletes its summaries.
+also deletes its summaries. `text_updated_at` is set when the text is
+corrected; a summary created before that moment is outdated.
 
 ### Backend structure
 
@@ -137,7 +146,8 @@ app/
     storage.py         # saving, finding and deleting uploaded files
     text_extraction.py # extracting text from PDF, DOCX and TXT files
     word_formulas.py   # converting Word equations to LaTeX
-    ai.py              # summary prompts and AI providers (fake, Claude)
+    images.py          # preparing photos for the AI (rotation, size, format)
+    ai.py              # summary prompts, reading photos, AI providers (fake, Claude)
 tests/
   conftest.py          # test fixture: separate test database with sample data
   test_main.py         # document and file API tests
@@ -145,6 +155,9 @@ tests/
   test_ai.py           # AI service tests
   test_text_extraction.py  # text extraction tests
   test_word_formulas.py    # Word equation tests
+  test_images.py           # photo preparation tests
+  test_photo_upload.py     # photo upload tests
+  test_text_correction.py  # text correction tests
 migrations/
   env.py               # connects Alembic to the models and the database
   versions/            # one file for each change to the database structure
@@ -196,11 +209,11 @@ python -m alembic upgrade head
 
 ### 3. Choose the AI provider
 
-In `.env`, `AI_PROVIDER` chooses who writes the summaries:
+In `.env`, `AI_PROVIDER` chooses who reads the photos and writes the summaries:
 
 - `fake` (default) — a test provider that returns the first lines of the
-  text, with no internet connection and no cost
-- `claude` — real summaries from Claude; also set `ANTHROPIC_API_KEY`
+  text and a fixed text for photos, with no internet connection and no cost
+- `claude` — real answers from Claude; also set `ANTHROPIC_API_KEY`
   to an API key from https://platform.claude.com
 
 `CLAUDE_MODEL` can change the model (default: `claude-haiku-5-5`).
@@ -233,6 +246,7 @@ With the server running, test the following requests using `/docs`:
 | `POST /api/documents/{id}/summarize` with `{"summaryType": "flashcards"}` | HTTP 200 and the generated summary |
 | `GET /api/documents/{id}` | HTTP 200, the document and its summaries |
 | `PATCH /api/documents/{id}` with `{"title": "New title"}` | HTTP 200 and the updated document |
+| `PATCH /api/documents/{id}` with `{"extractedText": "Corrected text"}` | HTTP 200; the older summaries have `"isOutdated": true` |
 | `DELETE /api/documents/{id}` | HTTP 200 and a confirmation message |
 | `GET /api/documents/999` | HTTP 404 and `{"detail":"Document not found"}` |
 
@@ -260,9 +274,9 @@ documents; after the test, the tables are dropped, so every test starts
 from the same state.
 
 They cover listing, reading, updating and deleting documents, uploading
-and downloading files, text extraction, Word equations, summaries (every
-type, one per type, regeneration, AI failures), validation errors (HTTP 422), files
-that are too large (HTTP 413), missing documents (HTTP 404) and CORS.
+and downloading files, text extraction, Word equations, photos, text
+correction, summaries (every type, one per type, regeneration, AI
+failures), validation errors (HTTP 422), files that are too large (HTTP 413), missing documents (HTTP 404) and CORS.
 
 The tests never call the real AI: the fixture sets `AI_PROVIDER=fake`,
 so running them costs no credit.
