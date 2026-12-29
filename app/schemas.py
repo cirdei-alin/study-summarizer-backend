@@ -28,6 +28,7 @@ class DocumentListItem(BaseModel):
 
 class DocumentDetail(DocumentListItem):
     upload_date: datetime = Field(serialization_alias="uploadDate")
+    extracted_text: str | None = Field(serialization_alias="extractedText")
     summaries: list[SummaryOut]
 
 class DocumentUpdate(BaseModel):

@@ -30,6 +30,16 @@ def test_photo_is_read_and_can_be_summarized(client):
     assert "Text de test" in summary.json()["content"]
 
 
+def test_text_is_shown_on_the_document_but_not_in_the_list(client):
+    document_id = upload_photo(client, make_photo()).json()["id"]
+
+    document = client.get(f"/api/documents/{document_id}").json()
+    documents = client.get("/api/documents").json()
+
+    assert "Text de test" in document["extractedText"]
+    assert "extractedText" not in documents[-1]
+
+
 def fail_to_read(image):
     raise ai.AIError("AI is down")
 

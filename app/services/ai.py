@@ -23,11 +23,15 @@ PROMPTS = {
         "organizat pe secțiuni cu titluri, cu definițiile și exemplele importante."
     ),
     "exam_questions": (
-        "Scrie 5-10 întrebări care ar putea apărea la examen din cursul de mai jos. "
+        "Scrie cel mult 10 întrebări care ar putea apărea la examen din cursul de mai "
+        "jos, mai puține dacă textul e scurt. Pune doar întrebări al căror răspuns "
+        "se află în text și nu repeta aceeași idee. "
         "Sub fiecare întrebare scrie un răspuns scurt și corect."
     ),
     "flashcards": (
-        "Fă 10-15 flashcards din cursul de mai jos, pentru învățat. "
+        "Fă cel mult 15 flashcards din cursul de mai jos, pentru învățat, mai puține "
+        "dacă textul e scurt. Pune doar întrebări al căror răspuns se află în text "
+        "și nu repeta aceeași idee. "
         "Fiecare flashcard are forma: **Întrebare:** ... apoi **Răspuns:** ... "
         "(răspunsul să fie scurt). Lasă un rând gol după fiecare întrebare "
         "și după fiecare răspuns."
