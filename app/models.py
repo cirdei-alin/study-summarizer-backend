@@ -21,7 +21,8 @@ class Document(Base):
         String(64), unique=True, index=True
     )
     size_bytes: Mapped[int | None]
-    extracted_text: Mapped[str | None] = mapped_column(Text) 
+    extracted_text: Mapped[str | None] = mapped_column(Text)
+    text_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     summaries: Mapped[list["Summary"]] = relationship(
         back_populates="document",
         cascade="all, delete-orphan",
@@ -44,3 +45,9 @@ class Summary(Base):
     )
 
     document: Mapped["Document"] = relationship(back_populates="summaries")
+
+    @property
+    def is_outdated(self) -> bool:
+        """Spune dacă textul a fost corectat după ce s-a făcut rezumatul."""
+        text_updated_at = self.document.text_updated_at
+        return text_updated_at is not None and self.created_at < text_updated_at
