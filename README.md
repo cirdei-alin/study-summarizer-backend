@@ -28,7 +28,7 @@ Each document keeps one summary per type:
 | --- | --- |
 | `concise` | 5–8 short points with the main ideas |
 | `detailed` | A summary organized in sections, with definitions and examples |
-| `exam_questions` | Up to 10 possible exam questions with short answers |
+| `exam_questions` | An exam study sheet: up to 9 topics in order of priority, with what to write for each |
 | `flashcards` | Up to 15 question–answer cards |
 | `simple` | The main ideas explained in plain words, with everyday examples |
 | `glossary` | The important terms, in alphabetical order, with definitions |
@@ -45,6 +45,11 @@ text (such as scanned PDFs) are rejected at upload with HTTP 422, and
 nothing is saved. Summarizing a document without a file returns HTTP 400.
 If the AI service fails (for example, the credit has run out), the API
 returns HTTP 503; a photo that could not be read is not saved.
+
+While a summary is being generated, its type is in the `generating` list of
+the document, so the frontend can show it even after a page refresh. A second
+request for the same type returns HTTP 409 and does not call the AI again.
+The list is kept in memory, so it works with a single server process.
 
 ## Development status
 
@@ -147,6 +152,7 @@ app/
     text_extraction.py # extracting text from PDF, DOCX and TXT files
     word_formulas.py   # converting Word equations to LaTeX
     images.py          # preparing photos for the AI (rotation, size, format)
+    generating.py      # which summaries are being generated right now
     ai.py              # summary prompts, reading photos, AI providers (fake, Claude)
 tests/
   conftest.py          # test fixture: separate test database with sample data
@@ -275,8 +281,8 @@ from the same state.
 
 They cover listing, reading, updating and deleting documents, uploading
 and downloading files, text extraction, Word equations, photos, text
-correction, summaries (every type, one per type, regeneration, AI
-failures), validation errors (HTTP 422), files that are too large (HTTP 413), missing documents (HTTP 404) and CORS.
+correction, summaries (every type, one per type, regeneration, requests
+made at the same time, AI failures), validation errors (HTTP 422), files that are too large (HTTP 413), missing documents (HTTP 404) and CORS.
 
 The tests never call the real AI: the fixture sets `AI_PROVIDER=fake`,
 so running them costs no credit.
