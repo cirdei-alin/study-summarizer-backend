@@ -33,13 +33,13 @@ class DocumentListItem(BaseModel):
     file_type: str = Field(serialization_alias="fileType")
     status: str
     original_filename: str | None = Field(serialization_alias="originalFilename")
-    size_bytes: int | None = Field(serialization_alias="sizeBytes")
+    upload_date: datetime = Field(serialization_alias="uploadDate")
 
 
 class DocumentDetail(DocumentListItem):
-    upload_date: datetime = Field(serialization_alias="uploadDate")
     extracted_text: str | None = Field(serialization_alias="extractedText")
     summaries: list[SummaryOut]
+    generating: list[str]
 
 class DocumentUpdate(BaseModel):
     title: Title | None = None

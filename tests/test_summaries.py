@@ -139,3 +139,34 @@ def test_document_deleted_while_it_is_summarized(client, monkeypatch):
     response = summarize(client, document_id)
 
     assert response.status_code == 404
+
+
+def test_the_document_shows_what_is_being_generated(client, monkeypatch):
+    document_id = upload_test_file(client)
+    seen = {}
+
+    def check_while_working(text, summary_type):
+        seen["generating"] = client.get(f"/api/documents/{document_id}").json()[
+            "generating"
+        ]
+        seen["again"] = summarize(client, document_id).status_code
+        return "Rezumat"
+
+    monkeypatch.setattr(ai, "summarize", check_while_working)
+    summarize(client, document_id)
+
+    assert seen == {"generating": ["concise"], "again": 409}
+    assert client.get(f"/api/documents/{document_id}").json()["generating"] == []
+
+
+def test_a_failed_summary_can_be_requested_again(client, monkeypatch):
+    def broken_summarize(text, summary_type):
+        raise RuntimeError("unexpected")
+
+    document_id = upload_test_file(client)
+    with monkeypatch.context() as patch:
+        patch.setattr(ai, "summarize", broken_summarize)
+        with pytest.raises(RuntimeError):
+            summarize(client, document_id)
+
+    assert summarize(client, document_id).status_code == 200

@@ -4,6 +4,7 @@ from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.services import generating
 
 class Document(Base):
     __tablename__ = "documents"
@@ -28,6 +29,11 @@ class Document(Base):
         cascade="all, delete-orphan",
         order_by="Summary.id",
     )
+
+    @property
+    def generating(self) -> list[str]:
+        """Tipurile de rezumat care se fac chiar acum pentru acest document."""
+        return generating.get_types(self.id)
 
 class Summary(Base):
     __tablename__ = "summaries"

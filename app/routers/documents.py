@@ -16,7 +16,7 @@ from app.schemas import (
     SummaryRequest,
     Title,
 )
-from app.services import ai, images, storage, text_extraction
+from app.services import ai, generating, images, storage, text_extraction
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -138,12 +138,24 @@ def summarize_document(
             status_code=422, detail="No text could be extracted from this document"
         )
 
+    if not generating.start(document_id, request.summary_type):
+        raise HTTPException(
+            status_code=409, detail="This summary is already being generated"
+        )
+    try:
+        return generate_summary(document, request.summary_type, db)
+    finally:
+        generating.finish(document_id, request.summary_type)
+
+
+def generate_summary(document: Document, summary_type: str, db: Session) -> Summary:
+    document_id = document.id
     text = document.extracted_text
     started_at = datetime.now(timezone.utc)
     db.commit()  # eliberează conexiunea cât timp lucrează AI-ul
 
     try:
-        content = ai.summarize(text, request.summary_type)
+        content = ai.summarize(text, summary_type)
     except ai.AIError:
         raise HTTPException(
             status_code=503, detail="The AI service is not available right now"
@@ -151,12 +163,12 @@ def summarize_document(
 
     document = get_document_or_404(document_id, db)
     summary = next(
-        (item for item in document.summaries if item.summary_type == request.summary_type),
+        (item for item in document.summaries if item.summary_type == summary_type),
         None,
     )
     if summary is None:
         summary = Summary(
-            summary_type=request.summary_type, content=content, created_at=started_at
+            summary_type=summary_type, content=content, created_at=started_at
         )
         document.summaries.append(summary)
     else:

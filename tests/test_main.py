@@ -13,13 +13,13 @@ def test_list_documents(client):
     assert response.status_code == 200
     documents = response.json()
     assert len(documents) == 2
+    assert documents[0].pop("uploadDate") is not None
     assert documents[0] == {
         "id": 1,
         "title": "Introducere in inteligenta artificiala",
         "fileType": "pdf",
         "status": "pending",
         "originalFilename": None,
-        "sizeBytes": None,
     }
 
 
@@ -108,7 +108,6 @@ def test_upload_document(client, tmp_path):
     assert document["title"] == "Curs de test"
     assert document["fileType"] == "txt"
     assert document["originalFilename"] == "curs.txt"
-    assert document["sizeBytes"] == len(b"Continutul cursului")
 
     saved_files = list(tmp_path.iterdir())
     assert len(saved_files) == 1
