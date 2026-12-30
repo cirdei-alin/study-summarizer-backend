@@ -45,6 +45,15 @@ def test_document_id_must_be_a_number(client):
     assert response.status_code == 422
 
 
+def test_values_refused_by_the_database_are_rejected(client):
+    assert client.get("/api/documents/99999999999999999999").status_code == 422
+
+
+def test_title_with_nul_character_is_rejected(client):
+    response = client.patch("/api/documents/1", json={"title": "curs\x00"})
+    assert response.status_code == 422
+
+
 def test_delete_document(client):
     response = client.delete("/api/documents/1")
     assert response.status_code == 200
