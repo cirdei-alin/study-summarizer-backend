@@ -80,7 +80,8 @@ def test_read_image(monkeypatch, answer, stop_reason, expected):
     assert ai.read_image(b"poza") == expected
 
 
-def test_prices_are_not_changed_into_formulas():
-    text = "Becul costă 5$ și fibra 10$."
-
+@pytest.mark.parametrize(
+    "text", ["Becul costă 5$ și fibra 10$.", "Unul costă 5$, iar 7$ altul."]
+)
+def test_prices_are_not_changed_into_formulas(text):
     assert ai.use_double_dollars(text) == text

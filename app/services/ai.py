@@ -149,4 +149,5 @@ def ask_claude(content: str | list) -> tuple[str, bool]:
 
 def use_double_dollars(text: str) -> str:
     """Claude scrie uneori $x$ în loc de $$x$$, iar pagina desenează doar $$x$$."""
-    return re.sub(r"(?<!\$)\$(?![\s$])([^$\n]+?)(?<!\s)\$(?![\d$])", r"$$\1$$", text)
+    # Un $ lipit după o cifră este un preț: „costă 5$, iar 7$ altul”.
+    return re.sub(r"(?<![\$\d])\$(?![\s$])([^$\n]+?)(?<!\s)\$(?![\d$])", r"$$\1$$", text)
