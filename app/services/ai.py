@@ -23,10 +23,16 @@ PROMPTS = {
         "organizat pe secțiuni cu titluri, cu definițiile și exemplele importante."
     ),
     "exam_questions": (
-        "Scrie cel mult 10 întrebări care ar putea apărea la examen din cursul de mai "
-        "jos, mai puține dacă textul e scurt. Pune doar întrebări al căror răspuns "
-        "se află în text și nu repeta aceeași idee. "
-        "Sub fiecare întrebare scrie un răspuns scurt și corect."
+        "Fă o fișă de pregătire pentru examen din cursul de mai jos: cel mult 9 "
+        "subiecte, mai puține dacă textul e scurt. Pune-le în două secțiuni, cu "
+        "exact aceste titluri: „## Esențial”, cu cel mult 4 subiecte pe care cursul "
+        "insistă cel mai mult, apoi „## Bine de știut”. "
+        "Fără alt titlu, introducere sau încheiere; sari peste o secțiune goală. "
+        "Fiecare subiect are un titlu „### ” cu o cerință ca la examen, care cere o "
+        "explicație, o comparație, o demonstrație sau un exercițiu, nu doar o "
+        "definiție. Sub titlu pune 2-4 puncte scurte cu ce trebuie să scrie "
+        "studentul ca să ia punctajul, cu cuvintele-cheie îngroșate. "
+        "Folosește doar ce se află în text și nu repeta aceeași idee."
     ),
     "flashcards": (
         "Fă cel mult 15 flashcards din cursul de mai jos, pentru învățat, mai puține "
@@ -53,6 +59,7 @@ INTRO = (
     "unei propoziții. Pune formulele importante singure, cu $$ pe rânduri separate. "
     "Dacă o formulă lipsește din textul cursului, spune că lipsește "
     "și nu o completa din cunoștințele tale. "
+    "Nu te oferi să adaugi sau să continui ceva: studentul nu îți poate răspunde. "
 )
 
 
